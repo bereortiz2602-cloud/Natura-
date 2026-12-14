@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tablero Kanban | Natura Castaña</title>
+<style>
+:root{--green:#245b43;--mint:#dff2df;--cream:#fff8e9;--pink:#f8dce5;--orange:#ffe3bd;--ink:#26352d}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:linear-gradient(135deg,#fff8e9,#eaf5e8);color:var(--ink)}
+header{background:linear-gradient(110deg,#245b43,#79a85c);color:white;padding:28px 5%;border-radius:0 0 28px 28px}
+header h1{margin:0;font-size:clamp(25px,5vw,42px)}header p{margin:8px 0 0;opacity:.95}
+main{max-width:1200px;margin:24px auto;padding:0 18px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.stat{padding:16px;border-radius:18px;background:white;box-shadow:0 5px 18px #244b3212}.stat b{font-size:28px;display:block;color:var(--green)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+button{border:0;border-radius:12px;padding:11px 15px;font-weight:bold;cursor:pointer;background:var(--green);color:white}
+button.secondary{background:#e5eee4;color:var(--green)}button.delete{background:#f8e0e3;color:#8e2638}
+.board{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:15px;align-items:start;overflow-x:auto;padding-bottom:12px}
+.column{background:#ffffffa8;border:1px solid #dce8d9;border-radius:18px;padding:13px;min-height:260px}
+.column h2{font-size:17px;margin:3px 4px 12px}.cards{display:grid;gap:10px}
+.card{background:white;border-radius:15px;padding:14px;box-shadow:0 4px 14px #244b3210;border-left:5px solid #d9a23a}
+.card:nth-child(3n+2){border-left-color:#4b91ba}.card:nth-child(3n){border-left-color:#5a9a67}
+.card h3{margin:0 0 8px;font-size:16px}.meta{font-size:13px;line-height:1.55;color:#56645b}
+.card .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.card .actions button{font-size:12px;padding:8px 9px}
+.tag{display:inline-block;border-radius:30px;padding:4px 8px;background:#f3efdf;font-size:11px;font-weight:bold;margin-bottom:7px}
+.empty{font-size:13px;color:#7b887d;padding:10px}
+dialog{border:0;border-radius:20px;padding:22px;width:min(480px,92vw);box-shadow:0 20px 60px #0003}
+dialog::backdrop{background:#14251dcc}form{display:grid;gap:10px}label{font-size:13px;font-weight:bold}input,select,textarea{width:100%;padding:11px;border:1px solid #cbd9cc;border-radius:10px;font:inherit}textarea{min-height:70px}
+.form-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+footer{text-align:center;padding:24px;color:#647368;font-size:12px}
+@media(max-width:760px){.stats{gap:8px}.stat{padding:12px}.stat b{font-size:23px}.board{grid-template-columns:repeat(3,260px)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌿 Mi tablero Kanban</h1>
+  <p>Natura · Proyecto académico: crema para manos Castaña</p>
+</header>
+<main>
+  <section class="stats">
+    <div class="stat"><b id="countTodo">0</b><span>Por iniciar</span></div>
+    <div class="stat"><b id="countDoing">0</b><span>En proceso</span></div>
+    <div class="stat"><b id="countDone">0</b><span>Terminadas</span></div>
+  </section>
+  <div class="toolbar">
+    <button id="addBtn">＋ Agregar tarjeta</button>
+    <button class="secondary" id="resetBtn">Restablecer ejemplo</button>
+    <span style="font-size:12px;color:#647368">Edita las tarjetas y muévelas según el avance.</span>
+  </div>
+  <section class="board" id="board">
+    <div class="column"><h2>🟡 Por iniciar</h2><div class="cards" id="todo"></div></div>
+    <div class="column"><h2>🔵 En proceso</h2><div class="cards" id="doing"></div></div>
+    <div class="column"><h2>🟢 Terminadas</h2><div class="cards" id="done"></div></div>
+  </section>
+</main>
+<footer>Tablero demostrativo para uso escolar. Los datos y cantidades son ejemplos editables, no datos oficiales de Natura.</footer>
+
+<dialog id="cardDialog">
+  <form id="cardForm">
+    <h2 id="dialogTitle">Nueva tarjeta</h2>
+    <input type="hidden" id="cardId">
+    <label>Nombre de la actividad o material<input id="name" required placeholder="Ej. Preparar envases"></label>
+    <label>Código<input id="code" placeholder="Ej. K-001"></label>
+    <label>Cantidad<input id="qty" type="number" min="0" value="50"></label>
+    <label>Responsable / área<input id="owner" placeholder="Ej. Almacén"></label>
+    <label>Fecha objetivo<input id="date" type="date"></label>
+    <label>Estado<select id="status"><option value="todo">Por iniciar</option><option value="doing">En proceso</option><option value="done">Terminada</option></select></label>
+    <label>Instrucciones<textarea id="notes" placeholder="Describe brevemente qué debe hacerse"></textarea></label>
+    <div class="form-actions"><button type="button" class="secondary" id="cancelBtn">Cancelar</button><button type="submit">Guardar tarjeta</button></div>
+  </form>
+</dialog>
+<script>
+const starter=[
+{id:1,name:"Recepción de materia prima",code:"KAN-001",qty:50,owner:"Almacén",date:"",status:"todo",notes:"Registrar y revisar los insumos recibidos."},
+{id:2,name:"Preparación de la mezcla",code:"KAN-002",qty:30,owner:"Producción",date:"",status:"doing",notes:"Actividad de ejemplo para representar el proceso."},
+{id:3,name:"Envasado de crema",code:"KAN-003",qty:30,owner:"Envasado",date:"",status:"todo",notes:"Preparar los envases y llenar según la orden."},
+{id:4,name:"Revisión y empaque",code:"KAN-004",qty:20,owner:"Control de calidad",date:"",status:"done",notes:"Verificar presentación y registrar el lote."}
+];
+let cards=JSON.parse(localStorage.getItem("naturaKanbanCards")||"null")||starter;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem("naturaKanbanCards",JSON.stringify(cards));render()}
+function render(){
+ ["todo","doing","done"].forEach(s=>$(s).innerHTML="");
+ cards.forEach(c=>{
+  const el=document.createElement("article");el.className="card";
+  const date=c.date?new Date(c.date+"T12:00:00").toLocaleDateString("es-MX"):"Sin fecha";
+  el.innerHTML=`<span class="tag">${c.code||"Sin código"}</span><h3></h3><div class="meta"></div><div class="actions"><button class="secondary edit">Editar</button><button class="secondary move">Avanzar →</button><button class="delete remove">Eliminar</button></div>`;
+  el.querySelector("h3").textContent=c.name;
+  el.querySelector(".meta").textContent=`Cantidad: ${c.qty} unidades · Área: ${c.owner||"Sin asignar"} · Fecha: ${date}${c.notes?" · "+c.notes:""}`;
+  el.querySelector(".edit").onclick=()=>openForm(c);
+  el.querySelector(".remove").onclick=()=>{if(confirm("¿Eliminar esta tarjeta?")){cards=cards.filter(x=>x.id!==c.id);save()}};
+  el.querySelector(".move").onclick=()=>{c.status=c.status==="todo"?"doing":c.status==="doing"?"done":"todo";save()};
+  $(c.status).appendChild(el);
+ });
+ ["todo","doing","done"].forEach(s=>{if(!$(s).children.length){const p=document.createElement("p");p.className="empty";p.textContent="No hay tarjetas en esta columna.";$(s).appendChild(p)}});
+ $("countTodo").textContent=cards.filter(c=>c.status==="todo").length;
+ $("countDoing").textContent=cards.filter(c=>c.status==="doing").length;
+ $("countDone").textContent=cards.filter(c=>c.status==="done").length;
+}
+function openForm(c=null){
+ $("cardForm").reset();$("cardId").value=c?.id||"";$("dialogTitle").textContent=c?"Editar tarjeta":"Nueva tarjeta";
+ $("name").value=c?.name||"";$("code").value=c?.code||"";$("qty").value=c?.qty??50;$("owner").value=c?.owner||"";
+ $("date").value=c?.date||"";$("status").value=c?.status||"todo";$("notes").value=c?.notes||"";
+ $("cardDialog").showModal();
+}
+$("addBtn").onclick=()=>openForm();
+$("cancelBtn").onclick=()=>$("cardDialog").close();
+$("cardForm").onsubmit=e=>{
+ e.preventDefault();const id=$("cardId").value;
+ const item={id:id?Number(id):Date.now(),name:$("name").value.trim(),code:$("code").value.trim(),qty:Number($("qty").value),owner:$("owner").value.trim(),date:$("date").value,status:$("status").value,notes:$("notes").value.trim()};
+ if(id)cards=cards.map(c=>c.id===Number(id)?item:c);else cards.push(item);
+ $("cardDialog").close();save();
+};
+$("resetBtn").onclick=()=>{if(confirm("¿Volver a cargar las tarjetas de ejemplo?")){cards=starter.map(c=>({...c}));save()}};
+render();
+</script>
+</body>
+</html>
